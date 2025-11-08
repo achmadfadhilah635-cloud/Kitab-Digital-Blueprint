@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blueprint Kitab Digital: Syajaratul Ma'arif</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .container { max-width: 600px; margin-top: 50px; }
+        .card { box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .header-title { background-color: #007bff; color: white; padding: 15px; border-radius: 8px 8px 0 0; text-align: center; }
+        .content-section { display: none; }
+        .book-item, .chapter-item { cursor: pointer; }
+        .nav-link.active { font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="header-title">
+                <h4>Kitab Digital Blueprint</h4>
+                <p class="mb-0" id="user-info"></p>
+            </div>
+            <div class="card-body">
+                
+                <div id="login-section" class="content-section">
+                    <h5 class="card-title text-center mb-4">Akses Aplikasi</h5>
+                    <form id="login-form">
+                        <div class="mb-3">
+                            <label for="username" class="form-label">Username (Contoh: admin_kitab)</label>
+                            <input type="text" class="form-control" id="username" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Password</label>
+                            <input type="password" class="form-control" id="password" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Login</button>
+                    </form>
+                    <p class="mt-3 text-center text-danger" id="login-error"></p>
+                </div>
+
+                <div id="main-section" class="content-section">
+                    <ul class="nav nav-tabs mb-3" id="main-tab" role="tablist">
+                        <li class="nav-item">
+                            <button class="nav-link active" id="kitab-tab" data-bs-toggle="tab" data-bs-target="#kitab-content" type="button">Daftar Kitab</button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" id="konsultasi-tab" data-bs-toggle="tab" data-bs-target="#konsultasi-content" type="button">Konsultasi Solusi</button>
+                        </li>
+                        <li class="nav-item ms-auto">
+                            <button class="btn btn-sm btn-danger" onclick="logout()">Logout</button>
+                        </li>
+                    </ul>
+                    <div class="tab-content">
+                        
+                        <div class="tab-pane fade show active" id="kitab-content" role="tabpanel">
+                            <h6 class="text-secondary">Pilih Kitab:</h6>
+                            <div id="book-list" class="list-group">
+                                </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="konsultasi-content" role="tabpanel">
+                            <h5 class="text-center">Solusi Kitab (Simulasi AI)</h5>
+                            <form id="consultation-form" class="mb-4">
+                                <div class="mb-3">
+                                    <label for="problem-input" class="form-label">Masukkan Masalah Hati/Akhlak Anda:</label>
+                                    <textarea class="form-control" id="problem-input" rows="3" required placeholder="Contoh: Saya sulit mengendalikan amarah..."></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-success w-100">Cari Solusi</button>
+                            </form>
+                            <div id="consultation-result" class="card bg-light p-3" style="display:none;">
+                                <strong>Hasil Konsultasi:</strong>
+                                <p id="result-problem" class="mb-1"></p>
+                                <p id="result-chapter" class="mb-1 text-primary"></p>
+                                <p id="result-solution" class="fw-bold"></p>
+                                <small class="text-muted" id="result-note"></small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="chapter-section" class="content-section">
+                    <button class="btn btn-sm btn-secondary mb-3" onclick="showMainSection()">← Kembali ke Daftar</button>
+                    <h5 id="chapter-title" class="card-title text-primary"></h5>
+                    <div id="chapter-content" class="card p-3 bg-light">
+                        </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = 'http://127.0.0.1:5000';
+
+        function getAuthToken() {
+            return localStorage.getItem('access_token');
+        }
+
+        function checkLogin() {
+            const token = getAuthToken();
+            if (token) {
+                document.getElementById('login-section').style.display = 'none';
+                document.getElementById('main-section').style.display = 'block';
+                document.getElementById('user-info').textContent = "Anda Login (Akses: Member)";
+                loadBooks();
+            } else {
+                document.getElementById('login-section').style.display = 'block';
+                document.getElementById('main-section').style.display = 'none';
+                document.getElementById('chapter-section').style.display = 'none';
+                document.getElementById('user-info').textContent = "";
+            }
+        }
+
+        async function login(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const errorElement = document.getElementById('login-error');
+            errorElement.textContent = '';
+
+            try {
+                const response = await fetch(`${API_BASE}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    localStorage.setItem('access_token', data.access_token);
+                    checkLogin();
+                } else {
+                    errorElement.textContent = data.message || 'Login Gagal';
+                }
+            } catch (error) {
+                errorElement.textContent = 'Gagal terhubung ke server.';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            checkLogin();
+        }
+
+        async function loadBooks() {
+            // Karena kita hapus jwt_required() di API, kita bisa panggil tanpa token
+            try {
+                const response = await fetch(`${API_BASE}/api/books`);
+                const data = await response.json();
+                const list = document.getElementById('book-list');
+                list.innerHTML = '';
+
+                if (response.ok && data.books && data.books.length > 0) {
+                    data.books.forEach(book => {
+                        list.innerHTML += `
+                            <a href="#" class="list-group-item list-group-item-action book-item" onclick="loadBookChapters(${book.id}, '${book.title}')">
+                                <strong>${book.title}</strong><br>
+                                <small>${book.author}</small>
+                                <span class="badge bg-primary float-end">Lihat Bab</span>
+                            </a>
+                        `;
+                    });
+                } else {
+                    list.innerHTML = '<p class="text-center text-muted">Belum ada kitab ditambahkan. Mohon Admin isi data kitab terlebih dahulu (ID: 1).</p>';
+                }
+            } catch (error) {
+                document.getElementById('book-list').innerHTML = '<p class="text-center text-danger">Gagal memuat kitab. Pastikan server berjalan.</p>';
+            }
+        }
+
+        async function loadBookChapters(bookId, bookTitle) {
+            // Dalam demo ini, kita akan langsung menampilkan Bab 1 sebagai contoh isi.
+            try {
+                // Mengakses Bab 1 (Bab Keikhlasan) sebagai contoh
+                const chapterResponse = await fetch(`${API_BASE}/api/chapter/1`); 
+                const chapterData = await chapterResponse.json();
+
+                if (chapterResponse.ok) {
+                    document.getElementById('main-section').style.display = 'none';
+                    document.getElementById('chapter-section').style.display = 'block';
+                    document.getElementById('chapter-title').textContent = `${bookTitle} - Bab ${chapterData.chapter_number}: ${chapterData.chapter_title}`;
+                    // Mengganti baris baru (\n) menjadi tag <br> agar konten terlihat rapi
+                    document.getElementById('chapter-content').innerHTML = `<p>${chapterData.content.replace(/\n/g, '<br>')}</p>`;
+                } else {
+                    alert(`Gagal memuat bab: ${chapterData.message || 'Server error'}`);
+                }
+            } catch (error) {
+                alert('Gagal terhubung ke server untuk memuat bab.');
+            }
+        }
+
+        function showMainSection() {
+            document.getElementById('chapter-section').style.display = 'none';
+            document.getElementById('main-section').style.display = 'block';
+        }
+
+
+        // Fungsi Konsultasi / Solusi
+        async function consultation(e) {
+            e.preventDefault();
+            const problem = document.getElementById('problem-input').value;
+            const resultElement = document.getElementById('consultation-result');
+            resultElement.style.display = 'block';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/consultation`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ problem })
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    document.getElementById('result-problem').innerHTML = `Masalah: <em>${data.problem_submitted}</em>`;
+                    document.getElementById('result-chapter').textContent = `Ditemukan dalam: ${data.relevant_chapter}`;
+                    document.getElementById('result-solution').textContent = data.solution;
+                    document.getElementById('result-note').textContent = data.note;
+                } else {
+                    document.getElementById('result-solution').textContent = data.message || 'Gagal mencari solusi.';
+                    document.getElementById('result-chapter').textContent = '';
+                    document.getElementById('result-note').textContent = '';
+                }
+            } catch (error) {
+                document.getElementById('result-solution').textContent = 'Gagal terhubung ke API Konsultasi.';
+            }
+        }
+        
+        // Panggil fungsi saat dokumen dimuat
+        document.addEventListener('DOMContentLoaded', checkLogin);
+        document.getElementById('login-form').addEventListener('submit', login);
+        document.getElementById('consultation-form').addEventListener('submit', consultation);
+
+    </script>
+</body>
+</html>
